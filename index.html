@@ -137,7 +137,7 @@ button:disabled{opacity:.38;cursor:default}
 <script>
 'use strict';
 const resources={"wasm":{"raw":39514754,"size":10114291,"parts":["wasm-52479871d4dbf68753.bin","wasm-c3794de5c6fa7ee8e2.bin","wasm-fdbb1a4924e39f40ba.bin"]},"pck":{"raw":144886732,"size":112941227,"parts":["pck-6203b35f6883a3e506.bin","pck-b5f0181c57fbc400bc.bin","pck-c528a09a103874c1aa.bin","pck-811b141869c00d7871.bin","pck-d24ac54e8f5ebb5faf.bin","pck-73dc024cee5bcef5e3.bin","pck-4ea8b127261439193c.bin","pck-1aa5bb6541297e32fc.bin","pck-62a182053142db0f4b.bin","pck-674aba985cbf6979cc.bin","pck-c5670abf998408e97c.bin","pck-6036874cafdfdb3cb2.bin","pck-778e8416d54a69a9de.bin","pck-6717dde57b96b59f63.bin","pck-0449aa695a1209417e.bin","pck-4629f5d0957c5e0fad.bin","pck-a991a074a073b76c51.bin","pck-cd5270f17c04db8942.bin","pck-4e5f4e65c8e025e478.bin","pck-050dbe866d6ea06e70.bin","pck-b25aac23c23155bead.bin","pck-0de2a99180aa2e26e0.bin","pck-d146b440ff44448717.bin","pck-6e7c759cac3a459086.bin","pck-c6e483a5dc95390a3a.bin","pck-76769b320ae4f849c8.bin","pck-3f1c5d8e69d9996797.bin","pck-bd47956462ad08440c.bin","pck-f94ebf513fa8a32ab0.bin","pck-4aa0b959ff2ae2b64b.bin","pck-cfde49e638b1c9ab92.bin","pck-00892646bb30750f4b.bin","pck-4b77ee69712383651d.bin"]}}, portable=false;
-const wardrobe=null;
+const wardrobe={"length":38459488,"digest":"62d79463f4f5f7e1fe50be8d933a49a78b9f839610e05d2e0566574f65d19fb9","parts":["crew-6fadbc111b0c5cd955.bin","crew-07f5720c6b13d81a4b.bin","crew-876c174d47098860ac.bin","crew-b9707c3aa507cecc76.bin","crew-c8e221d5a9632d6d2a.bin","crew-74829d0de2e7c8d199.bin","crew-e6ef68617316c22edc.bin","crew-e3b35d0d7e78a145b8.bin","crew-176387f719fbcde98b.bin","crew-941da458ad14d03862.bin","crew-88982f74bb09f85888.bin"]};
 const byId=id=>document.getElementById(id), canvas=byId('game'), stage=byId('stage');
 const cover=byId('cover'), panel=byId('album'), params=new URLSearchParams(location.search);
 const touchMode=params.has('touch') || (matchMedia('(pointer:coarse)').matches && !params.has('keyboard'));
@@ -165,10 +165,16 @@ async function localArchive(){
     }
     if(off!==length)throw Error('Incomplete wardrobe');
   }else{
-    if(location.hostname!=='127.0.0.1'||!/^local-[0-9a-f]{48}$/.test(wardrobe.path))throw Error('Local cast only');
-    const res=await realFetch(wardrobe.path,{cache:'no-store',credentials:'omit',mode:'same-origin',redirect:'error'});
-    if(!res.ok||Number(res.headers.get('content-length'))!==length)throw Error('Missing local cast');
-    data=new Uint8Array(await res.arrayBuffer());
+    // Shared web build: the crew archive is published beside the game in parts.
+    data=new Uint8Array(length);
+    let off=0;
+    for(const part of wardrobe.parts){
+      const view=new Uint8Array(await fetchPart(part));
+      if(off+view.byteLength>length)throw Error('Oversized cast');
+      data.set(view,off);
+      off+=view.byteLength;
+    }
+    if(off!==length)throw Error('Incomplete cast');
   }
   if(data.length!==length||String.fromCharCode(...data.subarray(0,8))!=='NS94CR04')throw Error('Invalid cast');
   if(crypto.subtle&&digest){
@@ -323,7 +329,7 @@ window.SeoulWeb={
     if(dead)return;
     clearTimeout(watchdog);
     flow(100,'준비 완료');
-    document.title=wardrobe?'개인용 · 심야서울 2094 · NIGHTSHIFT':'심야서울 2094 · NIGHTSHIFT';
+    document.title='심야서울 2094 · NIGHTSHIFT';
     requestAnimationFrame(()=>{
       document.body.dataset.state='ready';cover.classList.add('away');
       castData=null;
